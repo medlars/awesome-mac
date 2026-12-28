@@ -257,6 +257,16 @@ function extractNewAppsFromCommit(commit, readmePath) {
     }));
 }
 
+function isSafeHttpUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // Parse one added or removed README bullet line into a structured app record.
 function parseDiffAppLine(line, sign) {
   const escaped = sign ? (sign === '+' ? '\\+' : '-') : '';
@@ -268,6 +278,7 @@ function parseDiffAppLine(line, sign) {
   if (!match) return null;
 
   const primaryUrl = match[2].trim();
+  if (!isSafeHttpUrl(primaryUrl)) return null;
   const metadata = parseEntryMetadata(primaryUrl, match[3]);
 
   return {
@@ -443,6 +454,7 @@ function buildFeedXml({ items, title, description, language, feedUrl }) {
   const channelLink = siteUrl || repositoryUrl || '';
 
   const xmlItems = items
+    .filter((item) => isSafeHttpUrl(item.url))
     .map((item) => {
       const guid = `${item.commitHash}:${item.name}`;
       const summaryHtml = buildItemDescription(item);
@@ -492,6 +504,7 @@ function parseEntryMetadata(primaryUrl, rawTail) {
   let appStoreUrl = '';
 
   for (const link of markdownLinks) {
+    if (!isSafeHttpUrl(link.url)) continue;
     if (link.text.includes('![Open-Source Software][OSS Icon]')) {
       sourceUrl = link.url;
       continue;
